@@ -239,6 +239,7 @@
         <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
           <div>
             <h2 class="text-base sm:text-lg font-extrabold text-slate-900 tracking-tight">Dimensions &amp; Proportional Resize</h2>
+          </div>
           <div class="flex items-center gap-1.5 flex-wrap">
             <button type="button" data-preset="10x10" class="preset-size-btn px-2 py-1 rounded-lg text-[11px] font-semibold bg-slate-100 hover:bg-amber-100 hover:text-amber-900 text-slate-700 transition cursor-pointer">10×10</button>
             <button type="button" data-preset="A6" class="preset-size-btn px-2 py-1 rounded-lg text-[11px] font-semibold bg-slate-100 hover:bg-amber-100 hover:text-amber-900 text-slate-700 transition cursor-pointer">A6</button>
@@ -1058,8 +1059,6 @@
       }
     });
 
-    // Quick Size Presets (10x10, A4, A3)
-    el.presetSizeBtns.forEach(btn => {
     // Quick Size Presets (10x10, A6, A5, A4, A3)
     el.presetSizeBtns.forEach(btn => {
       btn.addEventListener('click', () => {
