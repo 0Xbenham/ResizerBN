@@ -1,0 +1,1167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Benhamou Impression — Studio Dimension &amp; Proportional Resizer</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+  <!-- PDF.js for exact PDF dimension inspection & canvas preview -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <!-- pdf-lib for true client-side PDF resizing & exporting -->
+  <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            studio: {
+              950: '#090d16',
+              900: '#0f172a',
+              800: '#1e293b',
+              700: '#334155',
+            },
+            accent: {
+              amber: '#f59e0b',
+              cyan: '#06b6d4',
+              magenta: '#ec4899',
+            }
+          },
+          keyframes: {
+            popIn: {
+              '0%': { opacity: '0', transform: 'scale(0.96) translateY(8px)' },
+              '100%': { opacity: '1', transform: 'scale(1) translateY(0)' },
+            },
+            pulseGlow: {
+              '0%, 100%': { boxShadow: '0 0 0 0 rgba(245, 158, 11, 0.35)' },
+              '50%': { boxShadow: '0 0 0 6px rgba(245, 158, 11, 0)' },
+            },
+            valueFlash: {
+              '0%': { backgroundColor: 'rgba(245, 158, 11, 0.22)' },
+              '100%': { backgroundColor: 'transparent' },
+            }
+          },
+          animation: {
+            'pop-in': 'popIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards',
+            'pulse-glow': 'pulseGlow 2s infinite',
+            'value-flash': 'valueFlash 0.45s ease-out',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    /* Crisp studio blueprint grid */
+    .blueprint-grid {
+      background-color: #f8fafc;
+      background-image:
+        radial-gradient(#cbd5e1 1px, transparent 1px);
+      background-size: 16px 16px;
+    }
+    /* Smooth spring transition for preview frame & buttons */
+    .spring-transition {
+      transition: all 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    /* Hide number input spinners for clean, large typing */
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type="number"] {
+      -moz-appearance: textfield;
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-900 font-sans antialiased lg:h-screen lg:overflow-hidden flex flex-col selection:bg-amber-500 selection:text-white">
+
+  <!-- Compact Studio Top Bar -->
+  <header class="bg-studio-950 text-white border-b border-slate-800 shrink-0 z-30 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
+      <!-- Brand Identity: Benhamou Impression -->
+      <div class="flex items-center gap-3">
+        <div class="relative w-9 h-9 rounded-xl bg-gradient-to-br from-amber-400 via-amber-500 to-orange-600 text-studio-950 flex items-center justify-center shadow-md shadow-amber-500/20">
+          <!-- CMYK Registration & Crop Mark Emblem -->
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+            <circle cx="12" cy="12" r="5" />
+            <path stroke-linecap="round" d="M12 2v4m0 12v4M2 12h4m12 0h4" />
+          </svg>
+        </div>
+        <div class="leading-tight">
+          <div class="flex items-center gap-2">
+            <span class="text-base sm:text-lg font-extrabold tracking-tight text-white">BENHAMOU <span class="text-amber-400">IMPRESSION</span></span>
+            <!-- Subtle CMYK Print Dots -->
+            <span class="hidden sm:inline-flex items-center gap-1 ml-1">
+              <span class="w-2 h-2 rounded-full bg-cyan-400" title="Cyan"></span>
+              <span class="w-2 h-2 rounded-full bg-pink-500" title="Magenta"></span>
+              <span class="w-2 h-2 rounded-full bg-amber-400" title="Yellow"></span>
+              <span class="w-2 h-2 rounded-full bg-slate-400" title="Key"></span>
+            </span>
+          </div>
+          <p class="text-[11px] text-slate-400 font-medium tracking-wide">Digital Printing &amp; Graphic Production • Size &amp; Resize Desk</p>
+        </div>
+      </div>
+
+      <!-- Right Action Controls -->
+      <div class="flex items-center gap-2.5">
+        <div class="hidden md:flex items-center gap-1.5 text-xs text-slate-300 bg-slate-900/90 px-3 py-1.5 rounded-lg border border-slate-700/80">
+          <kbd class="px-1.5 py-0.5 text-[10px] font-mono font-bold text-amber-400 bg-slate-800 border border-slate-600 rounded">Ctrl+V</kbd>
+          <span>Paste image anywhere</span>
+        </div>
+        <button id="headerUploadBtn" type="button"
+          class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 active:scale-95 text-studio-950 text-xs sm:text-sm font-bold shadow-sm transition cursor-pointer">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+          </svg>
+          <span>Open / Upload File</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Hidden File Input -->
+  <input type="file" id="fileInput" class="hidden" accept="image/*,.pdf,application/pdf" />
+
+  <!-- Main Single-Screen Split Workspace -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-4 flex flex-col justify-center overflow-y-auto lg:overflow-hidden">
+
+    <!-- EMPTY STATE: Hero Drop & Paste Zone (Shown before a file is loaded) -->
+    <section id="emptyDropState" tabindex="0" role="button" aria-label="Drop or paste file to inspect"
+      class="animate-pop-in group relative rounded-3xl border-2 border-dashed border-slate-300 hover:border-amber-500 focus:border-amber-500 focus:outline-none bg-white shadow-sm hover:shadow-md spring-transition cursor-pointer p-8 sm:p-14 text-center flex flex-col items-center justify-center max-w-3xl mx-auto w-full">
+      <div class="w-16 h-16 rounded-2xl bg-studio-900 text-amber-400 group-hover:scale-110 group-hover:rotate-3 spring-transition flex items-center justify-center mb-5 shadow-lg">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-8 h-8" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9 13h6m-3-3v6m5 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+        </svg>
+      </div>
+      <h1 class="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">
+        Drop any PDF or Image, or press <span class="text-amber-600 bg-amber-50 px-2 py-0.5 rounded-lg border border-amber-200 font-mono text-lg">Ctrl + V</span>
+      </h1>
+      <p class="mt-2 text-sm text-slate-500 max-w-md">
+        Instantly detects exact print dimensions (<strong>cm</strong>), shape (<strong>Square, Portrait, Landscape</strong>), and lets you resize &amp; save in one click.
+      </p>
+      <div class="mt-6 flex flex-wrap items-center justify-center gap-2 text-xs font-medium text-slate-600">
+        <span class="px-3 py-1.5 rounded-full bg-slate-100 border border-slate-200">PDF (Single &amp; Multi-page)</span>
+        <span class="px-3 py-1.5 rounded-full bg-slate-100 border border-slate-200">PNG / JPG / WEBP / SVG</span>
+        <span class="px-3 py-1.5 rounded-full bg-slate-100 border border-slate-200">WhatsApp / Clipboard Copy</span>
+      </div>
+    </section>
+
+    <!-- ACTIVE WORKSPACE: 2-Column Split (Fits 100vh on desktop with zero scrolling) -->
+    <section id="activeWorkspace" class="hidden animate-pop-in grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch lg:h-full lg:max-h-[680px]">
+
+      <!-- LEFT COLUMN (5 cols): Visual Preview Stage + Live Dimension Callouts -->
+      <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200/90 shadow-sm flex flex-col overflow-hidden">
+        
+        <!-- File Info Top Strip -->
+        <div class="px-4 py-3 bg-studio-900 text-white flex items-center justify-between gap-2 shrink-0">
+          <div class="min-w-0 flex items-center gap-2">
+            <span id="fileTypeBadge" class="px-2 py-0.5 rounded text-[10px] font-extrabold uppercase tracking-wider bg-amber-400 text-studio-950">PDF</span>
+            <h2 id="activeFileName" class="text-xs sm:text-sm font-semibold truncate text-slate-100" title="file.pdf">file.pdf</h2>
+          </div>
+          <button id="replaceFileBtn" type="button" class="shrink-0 text-[11px] font-semibold text-amber-400 hover:text-amber-300 underline underline-offset-2 cursor-pointer">
+            Change File
+          </button>
+        </div>
+
+        <!-- Blueprint Visual Stage with Live Rulers -->
+        <div class="blueprint-grid flex-1 relative p-4 sm:p-6 flex flex-col items-center justify-center min-h-[240px] select-none overflow-hidden">
+          
+          <!-- Dynamic Artwork & Ruler Container -->
+          <div class="relative inline-flex flex-col items-center max-w-full">
+            <!-- Top Width Ruler -->
+            <div class="mb-2 flex items-center gap-2 w-full justify-center">
+              <div class="h-[1.5px] bg-cyan-500 flex-1 max-w-[44px]"></div>
+              <span id="rulerWidthLabel" class="px-2.5 py-0.5 rounded-md bg-studio-950 text-cyan-300 font-mono text-xs font-bold shadow-sm tabular-nums spring-transition">
+                10.00 cm
+              </span>
+              <div class="h-[1.5px] bg-cyan-500 flex-1 max-w-[44px]"></div>
+            </div>
+
+            <div class="flex items-center gap-2.5">
+              <!-- Preview Frame -->
+              <div id="previewFrame" class="relative bg-white p-1.5 rounded-xl shadow-md border border-slate-300 flex items-center justify-center spring-transition">
+                <img id="previewImage" src="" alt="Artwork Preview" class="max-h-[190px] sm:max-h-[220px] max-w-[210px] sm:max-w-[240px] w-auto h-auto object-contain rounded-lg" />
+                <canvas id="pdfPreviewCanvas" class="hidden max-h-[190px] sm:max-h-[220px] max-w-[210px] sm:max-w-[240px] w-auto h-auto object-contain rounded-lg"></canvas>
+              </div>
+
+              <!-- Right Height Ruler -->
+              <div class="flex flex-col items-center gap-1.5">
+                <div class="w-[1.5px] bg-pink-500 h-5"></div>
+                <span id="rulerHeightLabel" class="px-2 py-1 rounded-md bg-studio-950 text-pink-300 font-mono text-xs font-bold shadow-sm whitespace-nowrap tabular-nums spring-transition">
+                  10.00 cm
+                </span>
+                <div class="w-[1.5px] bg-pink-500 h-5"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Shape & Standard Format Detection Pill -->
+          <div class="mt-4 flex flex-wrap items-center justify-center gap-2">
+            <span id="shapeBadge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 shadow-2xs spring-transition">
+              <span id="shapeIcon" class="w-2.5 h-2.5 rounded-xs border-2 border-current inline-block"></span>
+              <span id="shapeLabel">Square</span>
+            </span>
+            <span id="formatMatchPill" class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold bg-white text-slate-700 border border-slate-200 shadow-2xs">
+              <span id="formatMatchText">Exact 1:1 Square</span>
+            </span>
+          </div>
+        </div>
+
+        <!-- Multi-Page PDF Switcher (Visible only for multi-page PDFs) -->
+        <div id="pdfPagesBar" class="hidden px-4 py-2.5 bg-amber-50 border-t border-amber-200 flex items-center justify-between gap-2 shrink-0">
+          <span id="pdfPageCountLabel" class="text-xs font-bold text-amber-900">PDF: 3 Pages</span>
+          <select id="pdfPageSelect" aria-label="Select PDF page" class="text-xs font-semibold bg-white border border-amber-300 rounded-lg px-2.5 py-1 text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-500 cursor-pointer">
+          </select>
+        </div>
+
+        <!-- Original File Reference Footer -->
+        <div class="px-4 py-2.5 bg-slate-50 border-t border-slate-200 flex items-center justify-between text-xs text-slate-600 shrink-0">
+          <span>Original: <strong id="origDimensionsText" class="font-mono text-slate-900 tabular-nums">10.00 × 10.00 cm</strong></span>
+          <span id="origMetaText" class="font-mono text-[11px] text-slate-500">300 DPI</span>
+        </div>
+      </div>
+
+      <!-- RIGHT COLUMN (7 cols): Instant Height & Width Editor + Resize & Save -->
+      <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5 sm:p-6 flex flex-col justify-between gap-4">
+        
+        <!-- Top Row: Title + Quick Presets + Reset -->
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+          <div>
+            <h2 class="text-base sm:text-lg font-extrabold text-slate-900 tracking-tight">Dimensions &amp; Proportional Resize</h2>
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <button type="button" data-preset="10x10" class="preset-size-btn px-2 py-1 rounded-lg text-[11px] font-semibold bg-slate-100 hover:bg-amber-100 hover:text-amber-900 text-slate-700 transition cursor-pointer">10×10</button>
+            <button type="button" data-preset="A6" class="preset-size-btn px-2 py-1 rounded-lg text-[11px] font-semibold bg-slate-100 hover:bg-amber-100 hover:text-amber-900 text-slate-700 transition cursor-pointer">A6</button>
+            <button type="button" data-preset="A5" class="preset-size-btn px-2 py-1 rounded-lg text-[11px] font-semibold bg-slate-100 hover:bg-amber-100 hover:text-amber-900 text-slate-700 transition cursor-pointer">A5</button>
+            <button type="button" data-preset="A4" class="preset-size-btn px-2 py-1 rounded-lg text-[11px] font-semibold bg-slate-100 hover:bg-amber-100 hover:text-amber-900 text-slate-700 transition cursor-pointer">A4</button>
+            <button type="button" data-preset="A3" class="preset-size-btn px-2 py-1 rounded-lg text-[11px] font-semibold bg-slate-100 hover:bg-amber-100 hover:text-amber-900 text-slate-700 transition cursor-pointer">A3</button>
+            <button id="resetDimensionsBtn" type="button" title="Reset to Original File Size"
+              class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-studio-900 hover:bg-studio-800 text-amber-400 active:scale-95 transition cursor-pointer">
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+              </svg>
+              Original
+            </button>
+          </div>
+        </div>
+
+        <!-- MAIN HERO INPUTS: Large, Instant Width & Height Controls -->
+        <div class="grid grid-cols-1 sm:grid-cols-11 gap-3 items-center my-auto">
+          
+          <!-- WIDTH INPUT (5 cols) -->
+          <div class="sm:col-span-5">
+            <label for="widthInput" class="flex items-center justify-between text-xs font-extrabold uppercase tracking-wider text-slate-700 mb-1.5">
+              <span class="flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full bg-cyan-500"></span>
+                Width (cm)
+              </span>
+              <span id="widthMmHint" class="font-mono text-[11px] font-medium text-slate-400 tabular-nums">100.0 mm</span>
+            </label>
+            <div id="widthBoxWrapper" class="relative rounded-2xl transition">
+              <input type="number" id="widthInput" step="0.01" min="0.1" placeholder="0.00"
+                class="w-full pl-4 pr-12 py-3.5 text-2xl sm:text-3xl font-mono font-bold text-slate-900 bg-slate-50/70 focus:bg-white border-2 border-slate-300 rounded-2xl focus:border-cyan-500 focus:ring-4 focus:ring-cyan-500/15 focus:outline-none transition tabular-nums" />
+              <span class="absolute right-4 top-1/2 -translate-y-1/2 text-xs font-extrabold uppercase text-slate-400 pointer-events-none">cm</span>
+            </div>
+          </div>
+
+          <!-- PROPORTIONAL LOCK BUTTON (1 col) -->
+          <div class="sm:col-span-1 flex sm:flex-col items-center justify-center pt-1 sm:pt-5 gap-1">
+            <button id="aspectLockBtn" type="button" title="Lock / Unlock Aspect Ratio" aria-pressed="true"
+              class="w-11 h-11 rounded-2xl bg-amber-500 text-studio-950 hover:bg-amber-400 active:scale-90 flex items-center justify-center shadow-sm spring-transition cursor-pointer">
+              <svg id="lockClosedIcon" xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+              </svg>
+              <svg id="lockOpenIcon" xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M8 11V7a4 4 0 118 0m-4 8v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2z" />
+              </svg>
+            </button>
+            <span id="aspectLockStatusText" class="text-[10px] font-extrabold tracking-wider text-amber-600">LOCKED</span>
+          </div>
+
+          <!-- HEIGHT INPUT (5 cols) -->
+          <div class="sm:col-span-5">
+            <label for="heightInput" class="flex items-center justify-between text-xs font-extrabold uppercase tracking-wider text-slate-700 mb-1.5">
+              <span class="flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full bg-pink-500"></span>
+                Height (cm)
+              </span>
+              <span id="heightMmHint" class="font-mono text-[11px] font-medium text-slate-400 tabular-nums">100.0 mm</span>
+            </label>
+            <div id="heightBoxWrapper" class="relative rounded-2xl transition">
+              <input type="number" id="heightInput" step="0.01" min="0.1" placeholder="0.00"
+                class="w-full pl-4 pr-12 py-3.5 text-2xl sm:text-3xl font-mono font-bold text-slate-900 bg-slate-50/70 focus:bg-white border-2 border-slate-300 rounded-2xl focus:border-pink-500 focus:ring-4 focus:ring-pink-500/15 focus:outline-none transition tabular-nums" />
+              <span class="absolute right-4 top-1/2 -translate-y-1/2 text-xs font-extrabold uppercase text-slate-400 pointer-events-none">cm</span>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- Compact Print DPI Selector Bar (Only shown for Raster Images) -->
+        <div id="dpiControlSection" class="px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-bold text-slate-700">Resolution:</span>
+            <div class="inline-flex rounded-lg bg-slate-200/80 p-0.5">
+              <button type="button" data-dpi="300" class="dpi-preset-btn px-2.5 py-1 rounded-md text-xs font-bold bg-studio-900 text-amber-400 shadow-2xs transition cursor-pointer">300 DPI</button>
+              <button type="button" data-dpi="150" class="dpi-preset-btn px-2.5 py-1 rounded-md text-xs font-semibold text-slate-600 hover:text-slate-900 transition cursor-pointer">150 DPI</button>
+              <button type="button" data-dpi="72" class="dpi-preset-btn px-2.5 py-1 rounded-md text-xs font-semibold text-slate-600 hover:text-slate-900 transition cursor-pointer">72 DPI</button>
+            </div>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <span id="dpiStatusText" class="text-[11px] font-medium text-emerald-700">Sharp Print Quality</span>
+            <input type="number" id="customDpiInput" min="10" max="2400" value="300" aria-label="Custom DPI"
+              class="w-16 px-2 py-1 text-xs font-mono font-bold text-right bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-amber-500 tabular-nums" />
+          </div>
+        </div>
+
+        <!-- EXPORT / SAVE & COPY ACTION BAR -->
+        <div class="pt-2 border-t border-slate-100 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+          
+          <!-- Copy Dimensions Pill Button -->
+          <button id="copyDimensionsBtn" type="button"
+            class="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-[0.98] text-slate-800 text-xs sm:text-sm font-bold border border-slate-200 transition cursor-pointer">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-slate-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2" />
+            </svg>
+            <span id="copyBtnLabel" class="font-mono tabular-nums">Copy 10.00 × 10.00 cm</span>
+          </button>
+
+          <!-- Save / Download Resized File CTA -->
+          <button id="saveResizedBtn" type="button"
+            class="flex-1 inline-flex items-center justify-center gap-2.5 px-5 py-3 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 active:scale-[0.98] text-studio-950 text-sm font-extrabold shadow-md shadow-amber-500/20 spring-transition cursor-pointer">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+            </svg>
+            <span id="saveBtnLabel">Save Resized File</span>
+          </button>
+
+        </div>
+
+      </div>
+    </section>
+
+    <!-- Compact Bottom Credit Bar: Made by Fady -->
+    <footer class="mt-2.5 shrink-0 flex items-center justify-center">
+      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/80 border border-slate-200/80 shadow-2xs text-[11px] font-medium text-slate-500">
+        <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+        <span>Benhamou Impression</span>
+        <span class="text-slate-300">•</span>
+        <span>Made by <strong class="font-bold text-slate-800">Fady</strong></span>
+      </div>
+    </footer>
+
+  </main>
+
+  <!-- Global Drag-Over Overlay -->
+  <div id="globalDragOverlay" class="hidden fixed inset-0 bg-studio-950/90 backdrop-blur-xs z-50 flex flex-col items-center justify-center text-white pointer-events-none">
+    <div class="p-8 rounded-3xl border-2 border-dashed border-amber-400 bg-studio-900/90 text-center max-w-md mx-4 animate-pop-in">
+      <div class="w-14 h-14 rounded-2xl bg-amber-500 text-studio-950 flex items-center justify-center mx-auto mb-3 animate-bounce">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-8 h-8" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+        </svg>
+      </div>
+      <p class="text-xl font-extrabold text-amber-400">Benhamou Impression</p>
+      <p class="text-sm text-slate-300 mt-1">Drop file to measure &amp; resize immediately</p>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <script>
+    /**
+     * Benhamou Impression — Studio Dimension & Proportional Resizer
+     * Instant size inspection, proportional Width/Height adaptation, and real file resizing/saving
+     * for Images (PNG, JPG, WEBP, SVG) and multi-page PDFs (using pdf-lib).
+     */
+
+    if (window.pdfjsLib) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    }
+
+    const CM_PER_INCH = 2.54;
+    const PT_PER_INCH = 72.0;
+    const CM_PER_PT = CM_PER_INCH / PT_PER_INCH;
+    const PT_PER_CM = PT_PER_INCH / CM_PER_INCH;
+
+    const STANDARD_FORMATS = [
+      { name: 'Business Card', w: 8.5, h: 5.5 },
+      { name: 'Business Card (9×5)', w: 9.0, h: 5.0 },
+      { name: 'A6', w: 10.5, h: 14.8 },
+      { name: 'DL Flyer', w: 9.9, h: 21.0 },
+      { name: 'A5', w: 14.8, h: 21.0 },
+      { name: 'A4', w: 21.0, h: 29.7 },
+      { name: 'A3', w: 29.7, h: 42.0 },
+      { name: 'A2', w: 42.0, h: 59.4 },
+      { name: 'A1', w: 59.4, h: 84.1 },
+      { name: 'A0', w: 84.1, h: 118.9 },
+      { name: 'Roll-Up Banner', w: 85.0, h: 200.0 }
+    ];
+
+    const state = {
+      currentFile: null,
+      aspectLocked: true
+    };
+
+    const el = {
+      fileInput: document.getElementById('fileInput'),
+      headerUploadBtn: document.getElementById('headerUploadBtn'),
+      emptyDropState: document.getElementById('emptyDropState'),
+      activeWorkspace: document.getElementById('activeWorkspace'),
+      globalDragOverlay: document.getElementById('globalDragOverlay'),
+      fileTypeBadge: document.getElementById('fileTypeBadge'),
+      activeFileName: document.getElementById('activeFileName'),
+      replaceFileBtn: document.getElementById('replaceFileBtn'),
+      rulerWidthLabel: document.getElementById('rulerWidthLabel'),
+      rulerHeightLabel: document.getElementById('rulerHeightLabel'),
+      previewFrame: document.getElementById('previewFrame'),
+      previewImage: document.getElementById('previewImage'),
+      pdfPreviewCanvas: document.getElementById('pdfPreviewCanvas'),
+      shapeBadge: document.getElementById('shapeBadge'),
+      shapeIcon: document.getElementById('shapeIcon'),
+      shapeLabel: document.getElementById('shapeLabel'),
+      formatMatchText: document.getElementById('formatMatchText'),
+      pdfPagesBar: document.getElementById('pdfPagesBar'),
+      pdfPageCountLabel: document.getElementById('pdfPageCountLabel'),
+      pdfPageSelect: document.getElementById('pdfPageSelect'),
+      origDimensionsText: document.getElementById('origDimensionsText'),
+      origMetaText: document.getElementById('origMetaText'),
+      resetDimensionsBtn: document.getElementById('resetDimensionsBtn'),
+      presetSizeBtns: document.querySelectorAll('.preset-size-btn'),
+      widthInput: document.getElementById('widthInput'),
+      widthMmHint: document.getElementById('widthMmHint'),
+      widthBoxWrapper: document.getElementById('widthBoxWrapper'),
+      heightInput: document.getElementById('heightInput'),
+      heightMmHint: document.getElementById('heightMmHint'),
+      heightBoxWrapper: document.getElementById('heightBoxWrapper'),
+      aspectLockBtn: document.getElementById('aspectLockBtn'),
+      lockClosedIcon: document.getElementById('lockClosedIcon'),
+      lockOpenIcon: document.getElementById('lockOpenIcon'),
+      aspectLockStatusText: document.getElementById('aspectLockStatusText'),
+      dpiControlSection: document.getElementById('dpiControlSection'),
+      dpiPresetBtns: document.querySelectorAll('.dpi-preset-btn'),
+      dpiStatusText: document.getElementById('dpiStatusText'),
+      customDpiInput: document.getElementById('customDpiInput'),
+      copyDimensionsBtn: document.getElementById('copyDimensionsBtn'),
+      copyBtnLabel: document.getElementById('copyBtnLabel'),
+      saveResizedBtn: document.getElementById('saveResizedBtn'),
+      saveBtnLabel: document.getElementById('saveBtnLabel'),
+      toastContainer: document.getElementById('toastContainer')
+    };
+
+    function showToast(message, type = 'success') {
+      const toast = document.createElement('div');
+      const bgClass = type === 'error' ? 'bg-rose-600 text-white' : 'bg-studio-950 text-white border border-slate-700';
+      toast.className = `${bgClass} px-4 py-2.5 rounded-xl shadow-xl text-xs font-semibold flex items-center gap-2 transition-all duration-300 transform translate-y-2 opacity-0`;
+      toast.innerHTML = `
+        <span class="w-2 h-2 rounded-full ${type === 'error' ? 'bg-rose-300' : 'bg-amber-400'}"></span>
+        <span>${message}</span>
+      `;
+      el.toastContainer.appendChild(toast);
+      requestAnimationFrame(() => toast.classList.remove('translate-y-2', 'opacity-0'));
+      setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => toast.remove(), 300);
+      }, 2500);
+    }
+
+    function triggerFlash(element) {
+      element.classList.remove('animate-value-flash');
+      void element.offsetWidth;
+      element.classList.add('animate-value-flash');
+    }
+
+    /**
+     * Extract embedded DPI from PNG (pHYs) or JPEG (JFIF/EXIF)
+     */
+    async function extractEmbeddedDpi(arrayBuffer, mimeType) {
+      try {
+        const view = new DataView(arrayBuffer);
+        const len = view.byteLength;
+
+        if (mimeType === 'image/png' || (len > 8 && view.getUint32(0) === 0x89504E47)) {
+          let offset = 8;
+          while (offset + 12 <= len) {
+            const chunkLen = view.getUint32(offset);
+            const chunkType = String.fromCharCode(
+              view.getUint8(offset + 4), view.getUint8(offset + 5),
+              view.getUint8(offset + 6), view.getUint8(offset + 7)
+            );
+            if (chunkType === 'pHYs' && chunkLen >= 9) {
+              const ppuX = view.getUint32(offset + 8);
+              const unit = view.getUint8(offset + 16);
+              if (unit === 1 && ppuX > 0) {
+                const dpi = Math.round(ppuX * 0.0254);
+                if (dpi >= 36 && dpi <= 4800) return dpi;
+              }
+              break;
+            }
+            if (chunkType === 'IDAT' || chunkType === 'IEND') break;
+            offset += 12 + chunkLen;
+          }
+        }
+
+        if (mimeType === 'image/jpeg' || (len > 4 && view.getUint16(0) === 0xFFD8)) {
+          let offset = 2;
+          while (offset + 4 < len) {
+            if (view.getUint8(offset) !== 0xFF) break;
+            const marker = view.getUint8(offset + 1);
+            if (marker === 0xDA || marker === 0xD9) break;
+            const segLen = view.getUint16(offset + 2);
+
+            if (marker === 0xE0 && segLen >= 14) {
+              const isJfif = view.getUint8(offset + 4) === 0x4A && view.getUint8(offset + 5) === 0x46 &&
+                             view.getUint8(offset + 6) === 0x49 && view.getUint8(offset + 7) === 0x46;
+              if (isJfif) {
+                const units = view.getUint8(offset + 11);
+                const xDensity = view.getUint16(offset + 12);
+                if (units === 1 && xDensity >= 36 && xDensity <= 4800) return xDensity;
+                if (units === 2 && xDensity > 0) {
+                  const dpi = Math.round(xDensity * 2.54);
+                  if (dpi >= 36 && dpi <= 4800) return dpi;
+                }
+              }
+            }
+            offset += 2 + segLen;
+          }
+        }
+      } catch (e) {
+        console.warn('DPI parse skipped:', e);
+      }
+      return null;
+    }
+
+    /**
+     * Parse SVG physical dimensions
+     */
+    async function parseSvgDimensions(file) {
+      const text = await file.text();
+      const doc = new DOMParser().parseFromString(text, 'image/svg+xml');
+      const svgEl = doc.querySelector('svg');
+      if (!svgEl) return null;
+
+      const parseLen = (val) => {
+        if (!val) return null;
+        const m = val.trim().match(/^([+-]?[\d.]+)\s*(cm|mm|in|pt|pc|px)?$/i);
+        if (!m) return null;
+        const num = parseFloat(m[1]);
+        const unit = (m[2] || 'px').toLowerCase();
+        if (isNaN(num) || num <= 0) return null;
+        switch (unit) {
+          case 'cm': return num;
+          case 'mm': return num / 10;
+          case 'in': return num * CM_PER_INCH;
+          case 'pt': return num * CM_PER_PT;
+          case 'pc': return num * 12 * CM_PER_PT;
+          case 'px': return (num / 96) * CM_PER_INCH;
+          default: return null;
+        }
+      };
+
+      const wCm = parseLen(svgEl.getAttribute('width'));
+      const hCm = parseLen(svgEl.getAttribute('height'));
+      if (wCm && hCm) return { widthCm: wCm, heightCm: hCm };
+
+      const vb = svgEl.getAttribute('viewBox');
+      if (vb) {
+        const parts = vb.trim().split(/[\s,]+/).map(Number);
+        if (parts.length === 4 && parts[2] > 0 && parts[3] > 0) {
+          return {
+            widthCm: (parts[2] / 96) * CM_PER_INCH,
+            heightCm: (parts[3] / 96) * CM_PER_INCH
+          };
+        }
+      }
+      return null;
+    }
+
+    /**
+     * Classify shape (Square, Portrait, Landscape) & standard print paper match
+     */
+    function analyzeGeometry(widthCm, heightCm) {
+      const ratio = widthCm / heightCm;
+      let shape = 'Landscape';
+      if (Math.abs(ratio - 1) <= 0.015) {
+        shape = 'Square';
+      } else if (heightCm > widthCm) {
+        shape = 'Portrait';
+      }
+
+      let matchedFormat = null;
+      const tol = 0.25;
+      for (const fmt of STANDARD_FORMATS) {
+        if ((Math.abs(widthCm - fmt.w) <= tol && Math.abs(heightCm - fmt.h) <= tol) ||
+            (Math.abs(widthCm - fmt.h) <= tol && Math.abs(heightCm - fmt.w) <= tol)) {
+          matchedFormat = fmt.name;
+          break;
+        }
+      }
+
+      const matchDescription = matchedFormat
+        ? `${matchedFormat} Format`
+        : (shape === 'Square' ? '1:1 Square Format' : `${ratio.toFixed(2)}:1 Ratio`);
+
+      return { shape, matchDescription };
+    }
+
+    /**
+     * Process an uploaded or pasted File
+     */
+    async function loadFile(file) {
+      if (!file) return;
+      const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+      const isImage = file.type.startsWith('image/') || /\.(png|jpe?g|webp|gif|bmp|svg)$/i.test(file.name);
+
+      if (!isPdf && !isImage) {
+        showToast('Please upload or paste a PDF or Image file.', 'error');
+        return;
+      }
+
+      try {
+        if (state.currentFile && state.currentFile.objectUrl) {
+          URL.revokeObjectURL(state.currentFile.objectUrl);
+        }
+
+        if (isPdf) {
+          const arrayBuffer = await file.arrayBuffer();
+          // Clone buffer for pdf-lib saving later (PDF.js detaches the buffer it reads)
+          const pdfBytesCopy = arrayBuffer.slice(0);
+          const pdfDoc = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+
+          const pages = [];
+          for (let i = 1; i <= pdfDoc.numPages; i++) {
+            const page = await pdfDoc.getPage(i);
+            const vp = page.getViewport({ scale: 1.0 });
+            pages.push({
+              pageNumber: i,
+              widthPt: vp.width,
+              heightPt: vp.height,
+              widthCm: vp.width * CM_PER_PT,
+              heightCm: vp.height * CM_PER_PT
+            });
+          }
+
+          const first = pages[0];
+          state.currentFile = {
+            kind: 'pdf',
+            name: file.name || 'Document.pdf',
+            pdfBytes: pdfBytesCopy,
+            pdfDoc,
+            pages,
+            activePageIndex: 0,
+            origWidthCm: first.widthCm,
+            origHeightCm: first.heightCm,
+            targetWidthCm: Number(first.widthCm.toFixed(2)),
+            targetHeightCm: Number(first.heightCm.toFixed(2)),
+            dpi: null
+          };
+        } else {
+          const isSvg = file.type === 'image/svg+xml' || file.name.toLowerCase().endsWith('.svg');
+          const objectUrl = URL.createObjectURL(file);
+          const img = await new Promise((resolve, reject) => {
+            const imageObj = new Image();
+            imageObj.onload = () => resolve(imageObj);
+            imageObj.onerror = reject;
+            imageObj.src = objectUrl;
+          });
+
+          const pxWidth = img.naturalWidth || 1000;
+          const pxHeight = img.naturalHeight || 1000;
+
+          if (isSvg) {
+            const svgDims = await parseSvgDimensions(file);
+            const wCm = svgDims ? svgDims.widthCm : (pxWidth / 96) * CM_PER_INCH;
+            const hCm = svgDims ? svgDims.heightCm : (pxHeight / 96) * CM_PER_INCH;
+            state.currentFile = {
+              kind: 'svg',
+              name: file.name || 'Vector.svg',
+              mimeType: 'image/png',
+              imgElement: img,
+              objectUrl,
+              pxWidth,
+              pxHeight,
+              dpi: 300,
+              origWidthCm: wCm,
+              origHeightCm: hCm,
+              targetWidthCm: Number(wCm.toFixed(2)),
+              targetHeightCm: Number(hCm.toFixed(2))
+            };
+          } else {
+            const buffer = await file.arrayBuffer();
+            const embeddedDpi = await extractEmbeddedDpi(buffer, file.type);
+            const effectiveDpi = embeddedDpi || 300;
+            const origWidthCm = (pxWidth / effectiveDpi) * CM_PER_INCH;
+            const origHeightCm = (pxHeight / effectiveDpi) * CM_PER_INCH;
+
+            state.currentFile = {
+              kind: 'image',
+              name: file.name || `Clipboard_Image_${Date.now().toString().slice(-4)}.png`,
+              mimeType: file.type === 'image/jpeg' ? 'image/jpeg' : 'image/png',
+              imgElement: img,
+              objectUrl,
+              pxWidth,
+              pxHeight,
+              dpi: effectiveDpi,
+              hasEmbeddedDpi: Boolean(embeddedDpi),
+              origWidthCm,
+              origHeightCm,
+              targetWidthCm: Number(origWidthCm.toFixed(2)),
+              targetHeightCm: Number(origHeightCm.toFixed(2))
+            };
+          }
+        }
+
+        el.emptyDropState.classList.add('hidden');
+        el.activeWorkspace.classList.remove('hidden');
+        await renderWorkspace();
+        showToast(`Loaded "${state.currentFile.name}"`);
+      } catch (err) {
+        console.error(err);
+        showToast('Unable to read file. Please try another.', 'error');
+      }
+    }
+
+    async function renderPdfPreview(record, pageIndex) {
+      const page = await record.pdfDoc.getPage(pageIndex + 1);
+      const unscaled = page.getViewport({ scale: 1.0 });
+      const scale = Math.min(400 / unscaled.width, 400 / unscaled.height, 2.0);
+      const viewport = page.getViewport({ scale });
+      const canvas = el.pdfPreviewCanvas;
+      canvas.width = viewport.width;
+      canvas.height = viewport.height;
+      await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+    }
+
+    async function renderWorkspace() {
+      const f = state.currentFile;
+      if (!f) return;
+
+      el.fileTypeBadge.textContent = f.kind.toUpperCase();
+      el.activeFileName.textContent = f.name;
+      el.activeFileName.title = f.name;
+
+      if (f.kind === 'pdf') {
+        el.previewImage.classList.add('hidden');
+        el.pdfPreviewCanvas.classList.remove('hidden');
+        await renderPdfPreview(f, f.activePageIndex);
+
+        if (f.pages.length > 1) {
+          el.pdfPagesBar.classList.remove('hidden');
+          el.pdfPageCountLabel.textContent = `PDF (${f.pages.length} Pages)`;
+          el.pdfPageSelect.innerHTML = f.pages.map((p, idx) =>
+            `<option value="${idx}" ${idx === f.activePageIndex ? 'selected' : ''}>Page ${p.pageNumber} — ${p.widthCm.toFixed(1)} × ${p.heightCm.toFixed(1)} cm</option>`
+          ).join('');
+        } else {
+          el.pdfPagesBar.classList.add('hidden');
+        }
+
+        el.dpiControlSection.classList.add('hidden');
+        el.origMetaText.textContent = 'Vector PDF';
+        el.saveBtnLabel.textContent = 'Save Resized PDF';
+      } else {
+        el.pdfPreviewCanvas.classList.add('hidden');
+        el.pdfPagesBar.classList.add('hidden');
+        el.previewImage.classList.remove('hidden');
+        el.previewImage.src = f.objectUrl;
+
+        if (f.kind === 'svg') {
+          el.dpiControlSection.classList.add('hidden');
+          el.origMetaText.textContent = 'Vector SVG';
+          el.saveBtnLabel.textContent = 'Save Resized PNG';
+        } else {
+          el.dpiControlSection.classList.remove('hidden');
+          el.customDpiInput.value = f.dpi;
+          el.origMetaText.textContent = `${f.pxWidth}×${f.pxHeight}px @ ${f.dpi} DPI`;
+          el.saveBtnLabel.textContent = f.mimeType === 'image/jpeg' ? 'Save Resized JPG' : 'Save Resized PNG';
+
+          el.dpiPresetBtns.forEach(btn => {
+            const active = Number(btn.dataset.dpi) === Number(f.dpi);
+            btn.className = active
+              ? 'dpi-preset-btn px-2.5 py-1 rounded-md text-xs font-bold bg-studio-900 text-amber-400 shadow-2xs transition cursor-pointer'
+              : 'dpi-preset-btn px-2.5 py-1 rounded-md text-xs font-semibold text-slate-600 hover:text-slate-900 transition cursor-pointer';
+          });
+        }
+      }
+
+      el.origDimensionsText.textContent = `${f.origWidthCm.toFixed(2)} × ${f.origHeightCm.toFixed(2)} cm`;
+      el.widthInput.value = f.targetWidthCm.toFixed(2);
+      el.heightInput.value = f.targetHeightCm.toFixed(2);
+
+      updateLiveIndicators();
+    }
+
+    function updateLiveIndicators() {
+      const f = state.currentFile;
+      if (!f) return;
+
+      const w = Math.max(0.01, f.targetWidthCm);
+      const h = Math.max(0.01, f.targetHeightCm);
+
+      el.rulerWidthLabel.textContent = `${w.toFixed(2)} cm`;
+      el.rulerHeightLabel.textContent = `${h.toFixed(2)} cm`;
+      el.widthMmHint.textContent = `${(w * 10).toFixed(1)} mm`;
+      el.heightMmHint.textContent = `${(h * 10).toFixed(1)} mm`;
+      el.copyBtnLabel.textContent = `Copy ${w.toFixed(2)} × ${h.toFixed(2)} cm`;
+
+      const geo = analyzeGeometry(w, h);
+      el.shapeLabel.textContent = geo.shape;
+      el.formatMatchText.textContent = geo.matchDescription;
+
+      if (geo.shape === 'Square') {
+        el.shapeBadge.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 shadow-2xs spring-transition';
+        el.shapeIcon.className = 'w-2.5 h-2.5 rounded-xs border-2 border-current inline-block';
+      } else if (geo.shape === 'Portrait') {
+        el.shapeBadge.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 shadow-2xs spring-transition';
+        el.shapeIcon.className = 'w-2 h-3 rounded-xs border-2 border-current inline-block';
+      } else {
+        el.shapeBadge.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-sky-50 text-sky-700 border border-sky-200 shadow-2xs spring-transition';
+        el.shapeIcon.className = 'w-3 h-2 rounded-xs border-2 border-current inline-block';
+      }
+
+      if (f.kind === 'image') {
+        const effectiveDpi = Math.round(f.pxWidth / (w / CM_PER_INCH));
+        if (effectiveDpi >= 250) {
+          el.dpiStatusText.className = 'text-[11px] font-bold text-emerald-700';
+          el.dpiStatusText.textContent = `${effectiveDpi} DPI (Sharp)`;
+        } else if (effectiveDpi >= 120) {
+          el.dpiStatusText.className = 'text-[11px] font-bold text-amber-700';
+          el.dpiStatusText.textContent = `${effectiveDpi} DPI (Banner OK)`;
+        } else {
+          el.dpiStatusText.className = 'text-[11px] font-bold text-rose-600';
+          el.dpiStatusText.textContent = `${effectiveDpi} DPI (Low Res)`;
+        }
+      }
+    }
+
+    /**
+     * Save / Download Resized File (Real PDF scaling via pdf-lib & High-Res Canvas Export for Images)
+     */
+    async function exportResizedFile() {
+      const f = state.currentFile;
+      if (!f) return;
+
+      const wCm = Math.max(0.1, f.targetWidthCm);
+      const hCm = Math.max(0.1, f.targetHeightCm);
+      const baseName = f.name.replace(/\.[^/.]+$/, '');
+      const sizeTag = `${wCm.toFixed(1).replace(/\.0$/, '')}x${hCm.toFixed(1).replace(/\.0$/, '')}cm`;
+
+      const originalBtnText = el.saveBtnLabel.textContent;
+      el.saveBtnLabel.textContent = 'Preparing File...';
+      el.saveResizedBtn.disabled = true;
+
+      try {
+        if (f.kind === 'pdf') {
+          if (!window.PDFLib) {
+            throw new Error('PDF library not loaded');
+          }
+          const { PDFDocument } = window.PDFLib;
+          const pdfDoc = await PDFDocument.load(f.pdfBytes);
+          const pages = pdfDoc.getPages();
+
+          const targetWidthPt = wCm * PT_PER_CM;
+          const targetHeightPt = hCm * PT_PER_CM;
+
+          // Scale each page proportionally or to target dimensions
+          for (const page of pages) {
+            const { width: curW, height: curH } = page.getSize();
+            const scaleX = targetWidthPt / curW;
+            const scaleY = targetHeightPt / curH;
+            page.scaleContent(scaleX, scaleY);
+            page.setSize(targetWidthPt, targetHeightPt);
+          }
+
+          const modifiedPdfBytes = await pdfDoc.save();
+          const blob = new Blob([modifiedPdfBytes], { type: 'application/pdf' });
+          triggerDownload(blob, `${baseName}_${sizeTag}.pdf`);
+          showToast(`Saved ${baseName}_${sizeTag}.pdf`);
+        } else {
+          // Raster / SVG Image Export at target DPI
+          const exportDpi = f.dpi || 300;
+          const targetPxW = Math.max(1, Math.round((wCm / CM_PER_INCH) * exportDpi));
+          const targetPxH = Math.max(1, Math.round((hCm / CM_PER_INCH) * exportDpi));
+
+          const canvas = document.createElement('canvas');
+          canvas.width = targetPxW;
+          canvas.height = targetPxH;
+          const ctx = canvas.getContext('2d');
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = 'high';
+
+          if (f.mimeType === 'image/jpeg') {
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, targetPxW, targetPxH);
+          }
+
+          ctx.drawImage(f.imgElement, 0, 0, targetPxW, targetPxH);
+
+          const ext = f.mimeType === 'image/jpeg' ? 'jpg' : 'png';
+          const blob = await new Promise(resolve => canvas.toBlob(resolve, f.mimeType, 0.95));
+          triggerDownload(blob, `${baseName}_${sizeTag}.${ext}`);
+          showToast(`Saved ${baseName}_${sizeTag}.${ext}`);
+        }
+      } catch (err) {
+        console.error('Export error:', err);
+        showToast('Could not export resized file.', 'error');
+      } finally {
+        el.saveBtnLabel.textContent = originalBtnText;
+        el.saveResizedBtn.disabled = false;
+      }
+    }
+
+    function triggerDownload(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    /**
+     * Event Listeners
+     */
+    el.headerUploadBtn.addEventListener('click', () => el.fileInput.click());
+    el.replaceFileBtn.addEventListener('click', () => el.fileInput.click());
+    el.emptyDropState.addEventListener('click', () => el.fileInput.click());
+    el.emptyDropState.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        el.fileInput.click();
+      }
+    });
+
+    el.fileInput.addEventListener('change', (e) => {
+      if (e.target.files && e.target.files[0]) {
+        loadFile(e.target.files[0]);
+      }
+      el.fileInput.value = '';
+    });
+
+    // Global Drag & Drop
+    let dragCounter = 0;
+    window.addEventListener('dragenter', (e) => {
+      e.preventDefault();
+      dragCounter++;
+      el.globalDragOverlay.classList.remove('hidden');
+    });
+    window.addEventListener('dragleave', (e) => {
+      e.preventDefault();
+      dragCounter--;
+      if (dragCounter <= 0) {
+        dragCounter = 0;
+        el.globalDragOverlay.classList.add('hidden');
+      }
+    });
+    window.addEventListener('dragover', (e) => e.preventDefault());
+    window.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dragCounter = 0;
+      el.globalDragOverlay.classList.add('hidden');
+      if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]) {
+        loadFile(e.dataTransfer.files[0]);
+      }
+    });
+
+    // Global Ctrl+V / Cmd+V Paste Listener
+    window.addEventListener('paste', (e) => {
+      const clipboardData = e.clipboardData || window.clipboardData;
+      if (!clipboardData) return;
+
+      let pastedFile = null;
+      if (clipboardData.items) {
+        for (let i = 0; i < clipboardData.items.length; i++) {
+          if (clipboardData.items[i].kind === 'file') {
+            pastedFile = clipboardData.items[i].getAsFile();
+            if (pastedFile) break;
+          }
+        }
+      } else if (clipboardData.files && clipboardData.files[0]) {
+        pastedFile = clipboardData.files[0];
+      }
+
+      if (pastedFile) {
+        e.preventDefault();
+        loadFile(pastedFile);
+      }
+    });
+
+    // Width Input -> Adapts Height when Locked
+    el.widthInput.addEventListener('input', () => {
+      const f = state.currentFile;
+      if (!f) return;
+      const newW = parseFloat(el.widthInput.value);
+      if (isNaN(newW) || newW <= 0) return;
+
+      f.targetWidthCm = newW;
+      if (state.aspectLocked) {
+        const ratio = f.origWidthCm / f.origHeightCm;
+        f.targetHeightCm = Number((newW / ratio).toFixed(2));
+        el.heightInput.value = f.targetHeightCm.toFixed(2);
+        triggerFlash(el.heightBoxWrapper);
+      }
+      updateLiveIndicators();
+    });
+
+    // Height Input -> Adapts Width when Locked
+    el.heightInput.addEventListener('input', () => {
+      const f = state.currentFile;
+      if (!f) return;
+      const newH = parseFloat(el.heightInput.value);
+      if (isNaN(newH) || newH <= 0) return;
+
+      f.targetHeightCm = newH;
+      if (state.aspectLocked) {
+        const ratio = f.origWidthCm / f.origHeightCm;
+        f.targetWidthCm = Number((newH * ratio).toFixed(2));
+        el.widthInput.value = f.targetWidthCm.toFixed(2);
+        triggerFlash(el.widthBoxWrapper);
+      }
+      updateLiveIndicators();
+    });
+
+    el.widthInput.addEventListener('blur', () => {
+      if (state.currentFile) el.widthInput.value = state.currentFile.targetWidthCm.toFixed(2);
+    });
+    el.heightInput.addEventListener('blur', () => {
+      if (state.currentFile) el.heightInput.value = state.currentFile.targetHeightCm.toFixed(2);
+    });
+
+    // Aspect Ratio Lock Toggle
+    el.aspectLockBtn.addEventListener('click', () => {
+      state.aspectLocked = !state.aspectLocked;
+      el.aspectLockBtn.setAttribute('aria-pressed', String(state.aspectLocked));
+      if (state.aspectLocked) {
+        el.lockClosedIcon.classList.remove('hidden');
+        el.lockOpenIcon.classList.add('hidden');
+        el.aspectLockBtn.className = 'w-11 h-11 rounded-2xl bg-amber-500 text-studio-950 hover:bg-amber-400 active:scale-90 flex items-center justify-center shadow-sm spring-transition cursor-pointer';
+        el.aspectLockStatusText.textContent = 'LOCKED';
+        el.aspectLockStatusText.className = 'text-[10px] font-extrabold tracking-wider text-amber-600';
+        showToast('Proportional Aspect Lock ON');
+      } else {
+        el.lockClosedIcon.classList.add('hidden');
+        el.lockOpenIcon.classList.remove('hidden');
+        el.aspectLockBtn.className = 'w-11 h-11 rounded-2xl bg-slate-200 text-slate-600 hover:bg-slate-300 active:scale-90 flex items-center justify-center spring-transition cursor-pointer';
+        el.aspectLockStatusText.textContent = 'FREE';
+        el.aspectLockStatusText.className = 'text-[10px] font-extrabold tracking-wider text-slate-500';
+        showToast('Free Resize Mode (Unlocked)');
+      }
+    });
+
+    // Quick Size Presets (10x10, A4, A3)
+    el.presetSizeBtns.forEach(btn => {
+    // Quick Size Presets (10x10, A6, A5, A4, A3)
+    el.presetSizeBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        const f = state.currentFile;
+        if (!f) return;
+        const p = btn.dataset.preset;
+        const presetsMap = {
+          '10x10': { w: 10.00, h: 10.00 },
+          'A6': { w: 10.50, h: 14.80 },
+          'A5': { w: 14.80, h: 21.00 },
+          'A4': { w: 21.00, h: 29.70 },
+          'A3': { w: 29.70, h: 42.00 }
+        };
+        const chosen = presetsMap[p];
+        if (!chosen) return;
+
+        f.targetWidthCm = chosen.w;
+        f.targetHeightCm = state.aspectLocked
+          ? Number((chosen.w / (f.origWidthCm / f.origHeightCm)).toFixed(2))
+          : chosen.h;
+
+        el.widthInput.value = f.targetWidthCm.toFixed(2);
+        el.heightInput.value = f.targetHeightCm.toFixed(2);
+        triggerFlash(el.widthBoxWrapper);
+        triggerFlash(el.heightBoxWrapper);
+        updateLiveIndicators();
+      });
+    });
+
+    // Reset to Original Size
+    el.resetDimensionsBtn.addEventListener('click', () => {
+      const f = state.currentFile;
+      if (!f) return;
+      f.targetWidthCm = Number(f.origWidthCm.toFixed(2));
+      f.targetHeightCm = Number(f.origHeightCm.toFixed(2));
+      el.widthInput.value = f.targetWidthCm.toFixed(2);
+      el.heightInput.value = f.targetHeightCm.toFixed(2);
+      triggerFlash(el.widthBoxWrapper);
+      triggerFlash(el.heightBoxWrapper);
+      updateLiveIndicators();
+      showToast('Reset to original size');
+    });
+
+    // DPI Presets & Custom Input
+    function applyDpi(newDpi) {
+      const f = state.currentFile;
+      if (!f || f.kind !== 'image') return;
+      const valid = Math.max(10, Math.min(2400, Math.round(newDpi)));
+      f.dpi = valid;
+      f.origWidthCm = (f.pxWidth / valid) * CM_PER_INCH;
+      f.origHeightCm = (f.pxHeight / valid) * CM_PER_INCH;
+      f.targetWidthCm = Number(f.origWidthCm.toFixed(2));
+      f.targetHeightCm = Number(f.origHeightCm.toFixed(2));
+      renderWorkspace();
+    }
+
+    el.dpiPresetBtns.forEach(btn => {
+      btn.addEventListener('click', () => applyDpi(Number(btn.dataset.dpi)));
+    });
+    el.customDpiInput.addEventListener('change', () => {
+      const val = parseFloat(el.customDpiInput.value);
+      if (!isNaN(val) && val > 0) applyDpi(val);
+    });
+
+    // Multi-page PDF Switcher
+    el.pdfPageSelect.addEventListener('change', () => {
+      const f = state.currentFile;
+      if (!f || f.kind !== 'pdf') return;
+      const idx = parseInt(el.pdfPageSelect.value, 10);
+      const pg = f.pages[idx];
+      if (!pg) return;
+      f.activePageIndex = idx;
+      f.origWidthCm = pg.widthCm;
+      f.origHeightCm = pg.heightCm;
+      f.targetWidthCm = Number(pg.widthCm.toFixed(2));
+      f.targetHeightCm = Number(pg.heightCm.toFixed(2));
+      renderWorkspace();
+    });
+
+    // Copy Dimensions Button
+    el.copyDimensionsBtn.addEventListener('click', () => {
+      const f = state.currentFile;
+      if (!f) return;
+      const geo = analyzeGeometry(f.targetWidthCm, f.targetHeightCm);
+      const text = `${f.targetWidthCm.toFixed(2)} × ${f.targetHeightCm.toFixed(2)} cm (${geo.shape})`;
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast(`Copied: ${text}`);
+      } catch (e) {
+        showToast('Could not copy dimensions', 'error');
+      }
+      document.body.removeChild(ta);
+    });
+
+    // Save / Export Resized File Button
+    el.saveResizedBtn.addEventListener('click', exportResizedFile);
+  </script>
+</body>
+</html>
